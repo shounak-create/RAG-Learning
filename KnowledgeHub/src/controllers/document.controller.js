@@ -70,9 +70,6 @@ export const uploadDocument = async (req, res) => {
   }
 };
 
-
-
-
 export const processDocument = async (req, res) => {
   let extractedPath;
 
