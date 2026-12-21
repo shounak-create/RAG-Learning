@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 const documentSchema = new mongoose.Schema(
@@ -7,74 +6,75 @@ const documentSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
-      index: true
+      index: true,
     },
 
     originalName: {
       type: String,
       required: true,
-      trim: true
+      trim: true,
     },
 
     storedName: {
       type: String,
       required: true,
-      unique: true
+      unique: true,
     },
 
     storagePath: {
       type: String,
-      required: true
+      required: true,
     },
 
     mimeType: {
       type: String,
-      required: true
+      required: true,
     },
 
     fileSize: {
       type: Number,
-      required: true
+      required: true,
     },
     extractedTextPath: {
       type: String,
-      default: null
+      default: null,
     },
     cleanedTextPath: {
-  type: String,
-  default: null
-},
+      type: String,
+      default: null,
+    },
     status: {
       type: String,
       enum: [
-  "uploaded",
-  "processing",
-  "extracted",
-  "cleaned",
-  "completed",
-  "failed"
-],
-      default: "uploaded"
+        "uploaded",
+        "processing",
+        "extracted",
+        "cleaned",
+        "chunked",
+        "completed",
+        "failed",
+      ],
+      default: "uploaded",
     },
 
     pageCount: {
       type: Number,
-      default: 0
+      default: 0,
     },
 
     chunkCount: {
       type: Number,
-      default: 0
+      default: 0,
     },
 
     errorMessage: {
       type: String,
-      default: null
-    }
+      default: null,
+    },
   },
   {
-    timestamps: true
-  }
+    timestamps: true,
+  },
 );
 
 documentSchema.index({ ownerId: 1, createdAt: -1 });

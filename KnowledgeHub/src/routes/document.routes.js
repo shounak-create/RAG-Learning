@@ -13,6 +13,8 @@ import {
   cleanDocumentText
 } from "../controllers/text-cleaning.controller.js";
 
+import { chunkDocument } from "../controllers/chunk.controller.js";
+
 const router = express.Router();
 
 router.post(
@@ -23,5 +25,6 @@ router.post(
 );
 router.post("/:documentId/process", authenticate, processDocument);
 router.post("/:documentId/clean", authenticate, cleanDocumentText);
+router.post("/:documentId/chunk", authenticate, chunkDocument);
 
 export default router;
