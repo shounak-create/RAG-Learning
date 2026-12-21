@@ -5,8 +5,13 @@ import authenticate from "../middleware/auth.middleware.js";
 import upload from "../middleware/upload.middleware.js";
 
 import {
-  uploadDocument
+  uploadDocument,
+  processDocument
 } from "../controllers/document.controller.js";
+
+import {
+  cleanDocumentText
+} from "../controllers/text-cleaning.controller.js";
 
 const router = express.Router();
 
@@ -16,5 +21,7 @@ router.post(
   upload.single("document"),
   uploadDocument
 );
+router.post("/:documentId/process", authenticate, processDocument);
+router.post("/:documentId/clean", authenticate, cleanDocumentText);
 
 export default router;

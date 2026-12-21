@@ -36,10 +36,24 @@ const documentSchema = new mongoose.Schema(
       type: Number,
       required: true
     },
-
+    extractedTextPath: {
+      type: String,
+      default: null
+    },
+    cleanedTextPath: {
+  type: String,
+  default: null
+},
     status: {
       type: String,
-      enum: ["uploaded", "processing", "completed", "failed"],
+      enum: [
+  "uploaded",
+  "processing",
+  "extracted",
+  "cleaned",
+  "completed",
+  "failed"
+],
       default: "uploaded"
     },
 
