@@ -2,10 +2,10 @@
 import fs from "fs/promises";
 import mongoose from "mongoose";
 
-import Document from "../models/document.model.js";
-import Chunk from "../models/chunk.model.js";
+import Document from "../models/document.models.js";
+import Chunk from "../models/chucking.model.js";
 
-import { createChunks } from "../services/chunking.service.js";
+import { createChunks } from "../services/chucking.service.js";
 
 export const chunkDocument = async (req, res) => {
   try {

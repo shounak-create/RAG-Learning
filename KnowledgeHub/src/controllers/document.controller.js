@@ -1,5 +1,5 @@
 import fs from "fs/promises";
-import Document from "../models/document.model.js";
+import Document from "../models/document.models.js";
 import path from "path";
 // import fs from "fs/promises";
 // import Document from "../models/document.model.js";

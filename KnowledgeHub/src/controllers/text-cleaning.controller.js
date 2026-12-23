@@ -2,7 +2,7 @@
 import fs from "fs/promises";
 import path from "path";
 
-import Document from "../models/document.model.js";
+import Document from "../models/document.models.js";
 import { cleanExtractedText } from "../services/text-cleaning.service.js";
 
 export const cleanDocumentText = async (req, res) => {

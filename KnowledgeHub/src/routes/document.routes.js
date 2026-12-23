@@ -1,8 +1,8 @@
 
 import express from "express";
 
-import authenticate from "../middleware/auth.middleware.js";
-import upload from "../middleware/upload.middleware.js";
+import authenticate from "../middlewares/auth.middleware.js";
+import upload from "../middlewares/upload.middleware.js";
 
 import {
   uploadDocument,
@@ -13,7 +13,12 @@ import {
   cleanDocumentText
 } from "../controllers/text-cleaning.controller.js";
 
-import { chunkDocument } from "../controllers/chunk.controller.js";
+import { chunkDocument } from "../controllers/chunking.controller.js";
+import { embedDocument } from "../controllers/embedding.controller.js";
+
+
+
+
 
 const router = express.Router();
 
@@ -26,5 +31,6 @@ router.post(
 router.post("/:documentId/process", authenticate, processDocument);
 router.post("/:documentId/clean", authenticate, cleanDocumentText);
 router.post("/:documentId/chunk", authenticate, chunkDocument);
+router.post("/:documentId/embed", authenticate, embedDocument);
 
 export default router;

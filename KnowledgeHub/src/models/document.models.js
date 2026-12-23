@@ -71,6 +71,32 @@ const documentSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+
+    embeddingStatus: {
+  type: String,
+  enum: ["pending", "processing", "completed", "failed"],
+  default: "pending"
+},
+
+embeddingCount: {
+  type: Number,
+  default: 0
+},
+
+embeddingDimensions: {
+  type: Number,
+  default: 0
+},
+
+embeddedAt: {
+  type: Date,
+  default: null
+},
+
+embeddingError: {
+  type: String,
+  default: null
+}
   },
   {
     timestamps: true,
