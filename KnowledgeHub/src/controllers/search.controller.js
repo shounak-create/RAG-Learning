@@ -1,10 +1,11 @@
 
 import mongoose from "mongoose";
-import Document from "../models/document.models.js";
+import Document from "../models/document.model.js";
 
 import { optimizeQuery } from "../services/query-optimization.service.js";
 import { retrieveWithMultipleQueries } from "../services/multi-query-retrieval.service.js";
 import { rerankCandidates } from "../services/reranking.service.js";
+import { compressContext } from "../services/context-compression.service.js";
 
 export const searchDocuments = async (req, res) => {
   try {
@@ -58,10 +59,10 @@ export const searchDocuments = async (req, res) => {
       }
     }
 
-    // Step 1: Optimize the original query.
+    // Step 1: Optimize query.
     const optimizedQuery = await optimizeQuery(query);
 
-    // Step 2: Retrieve candidates using multiple queries.
+    // Step 2: Multi-query hybrid retrieval.
     const retrieval = await retrieveWithMultipleQueries({
       originalQuery: query,
       optimizedQuery,
@@ -70,26 +71,55 @@ export const searchDocuments = async (req, res) => {
       topK: 20
     });
 
-    // Step 3: Rerank the combined candidates.
+    // Step 3: Rerank candidates.
     const rerankedResults = await rerankCandidates({
       query: optimizedQuery.rewrittenQuery,
       candidates: retrieval.results,
       topK: finalTopK
     });
 
+    // Step 4: Compress retrieved context.
+    const compressedResults = await compressContext({
+      query: optimizedQuery.rewrittenQuery,
+      candidates: rerankedResults
+    });
+
+    // Step 5: Calculate compression statistics.
+    const originalCharacters = rerankedResults.reduce(
+      (total, item) => total + item.content.length,
+      0
+    );
+
+    const compressedCharacters = compressedResults.reduce(
+      (total, item) => total + item.content.length,
+      0
+    );
+
+    const compressionRatio = originalCharacters > 0
+      ? Number(
+          (compressedCharacters / originalCharacters).toFixed(3)
+        )
+      : 0;
+
     return res.status(200).json({
       success: true,
       originalQuery: query,
       optimizedQuery,
       retrievalQueries: retrieval.retrievalQueries,
-      searchType: "optimized_hybrid_reranked",
+      searchType: "optimized_hybrid_reranked_compressed",
       totalUniqueCandidates: retrieval.totalUniqueCandidates,
-      resultCount: rerankedResults.length,
-      results: rerankedResults
+      rerankedCount: rerankedResults.length,
+      compressedCount: compressedResults.length,
+      compressionStats: {
+        originalCharacters,
+        compressedCharacters,
+        compressionRatio
+      },
+      results: compressedResults
     });
 
   } catch (error) {
-    console.error("Optimized search error:", error);
+    console.error("Search error:", error);
 
     return res.status(500).json({
       success: false,
