@@ -1,6 +1,6 @@
 
 import mongoose from "mongoose";
-import Document from "../models/document.model.js";
+import Document from "../models/document.models.js";
 
 import { optimizeQuery } from "../services/query-optimization.service.js";
 import { retrieveWithMultipleQueries } from "../services/multi-query-retrieval.service.js";
