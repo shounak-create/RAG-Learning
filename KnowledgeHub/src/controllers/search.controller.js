@@ -1,8 +1,9 @@
 
 import mongoose from "mongoose";
-import Document from "../models/document.model.js";
+import Document from "../models/document.models.js";
 
-import { hybridSearch } from "../services/hybrid-search.service.js";
+import { optimizeQuery } from "../services/query-optimization.service.js";
+import { retrieveWithMultipleQueries } from "../services/multi-query-retrieval.service.js";
 import { rerankCandidates } from "../services/reranking.service.js";
 
 export const searchDocuments = async (req, res) => {
@@ -57,32 +58,38 @@ export const searchDocuments = async (req, res) => {
       }
     }
 
-    // Step 1: Retrieve candidates using hybrid search.
-    const hybridResults = await hybridSearch({
-      query,
+    // Step 1: Optimize the original query.
+    const optimizedQuery = await optimizeQuery(query);
+
+    // Step 2: Retrieve candidates using multiple queries.
+    const retrieval = await retrieveWithMultipleQueries({
+      originalQuery: query,
+      optimizedQuery,
       ownerId: req.user.id,
       documentId: documentId || null,
       topK: 20
     });
 
-    // Step 2: Rerank the retrieved candidates.
+    // Step 3: Rerank the combined candidates.
     const rerankedResults = await rerankCandidates({
-      query,
-      candidates: hybridResults.results,
+      query: optimizedQuery.rewrittenQuery,
+      candidates: retrieval.results,
       topK: finalTopK
     });
 
     return res.status(200).json({
       success: true,
-      query,
-      searchType: "hybrid_reranked",
-      retrievedCount: hybridResults.results.length,
+      originalQuery: query,
+      optimizedQuery,
+      retrievalQueries: retrieval.retrievalQueries,
+      searchType: "optimized_hybrid_reranked",
+      totalUniqueCandidates: retrieval.totalUniqueCandidates,
       resultCount: rerankedResults.length,
       results: rerankedResults
     });
 
   } catch (error) {
-    console.error("Search error:", error);
+    console.error("Optimized search error:", error);
 
     return res.status(500).json({
       success: false,
