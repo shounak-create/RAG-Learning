@@ -1,5 +1,6 @@
 import fs from "fs/promises";
 import { extractPdfText } from "../services/pdf-extraction.service.js";
+import { cleanExtractedText } from "../services/text-cleaning.service.js";
 
 export const uploadDocument = async (req, res) => {
   try {
@@ -32,6 +33,8 @@ export const uploadDocument = async (req, res) => {
     }
     const extractedData = await extractPdfText(req.file.path);
 
+    const cleanedText = cleanExtractedText(extractedData.text);
+
     return res.status(200).json({
       success: true,
       message: "PDF uploaded and text extracted successfully",
@@ -43,7 +46,8 @@ export const uploadDocument = async (req, res) => {
       extraction: {
         totalPages: extractedData.totalPages,
         extractedCharacters: extractedData.text.length,
-        text: extractedData.text,
+        cleanedCharacters: cleanedText.length,
+        text: cleanedText,
       },
     });
   } catch (error) {
