@@ -1,64 +1,72 @@
-
 import mongoose from "mongoose";
 
 const documentSchema = new mongoose.Schema(
   {
     originalName: {
       type: String,
-      required: true
+      required: true,
     },
 
     storedName: {
       type: String,
       required: true,
-      unique: true
+      unique: true,
     },
 
     filePath: {
       type: String,
-      required: true
+      required: true,
     },
 
     mimeType: {
       type: String,
       required: true,
-      default: "application/pdf"
+      default: "application/pdf",
     },
 
     fileSize: {
       type: Number,
-      required: true
+      required: true,
     },
 
     totalPages: {
       type: Number,
-      required: true
+      required: true,
     },
 
     extractedCharacters: {
       type: Number,
-      required: true
+      required: true,
     },
 
     cleanedCharacters: {
       type: Number,
-      required: true
+      required: true,
     },
 
     cleanedText: {
       type: String,
-      required: true
+      required: true,
     },
 
     status: {
       type: String,
       enum: ["uploaded", "processed", "failed"],
-      default: "processed"
-    }
+      default: "processed",
+    },
+    parentChunkCount: {
+      type: Number,
+      default: 0,
+    },
+
+    childChunkCount: {
+      type: Number,
+      default: 0,
+    },
   },
   {
-    timestamps: true
-  }
+    timestamps: true,
+  },
 );
 
 const Document = mongoose.model("Document", documentSchema);

@@ -23,10 +23,19 @@ export const chunkText = (
   while (start < text.length) {
     const end = Math.min(start + chunkSize, text.length);
 
-    const chunk = text.slice(start, end).trim();
+    // Replace your old chunk extraction code with this.
+    const rawChunk = text.slice(start, end);
+    const content = rawChunk.trim();
 
-    if (chunk) {
-      chunks.push(chunk);
+    if (content) {
+      const leadingWhitespace =
+        rawChunk.length - rawChunk.trimStart().length;
+
+      chunks.push({
+        content,
+        startChar: start + leadingWhitespace,
+        endChar: start + leadingWhitespace + content.length
+      });
     }
 
     start += chunkSize - chunkOverlap;

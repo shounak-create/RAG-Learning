@@ -5,6 +5,9 @@ import { extractPdfText } from "../services/pdf-extraction.service.js";
 import { cleanExtractedText } from "../services/text-cleaning.service.js";
 import { chunkText } from "../services/chunking.service.js";
 
+import Chunk from "../models/chunk.model.js";
+import { createParentChildChunks } from "../services/parent-child-chunking.service.js";
+
 export const uploadDocument = async (req, res) => {
   try {
     if (!req.file) {
@@ -56,6 +59,44 @@ export const uploadDocument = async (req, res) => {
       status: "processed",
     });
 
+    const parentChildChunks = createParentChildChunks(cleanedText);
+
+    let totalChildChunks = 0;
+
+    for (const parentData of parentChildChunks) {
+      // Save the parent first so it has a MongoDB ID.
+      const parent = await Chunk.create({
+        documentId: document._id,
+        parentId: null,
+        chunkType: "parent",
+        content: parentData.content,
+        chunkIndex: parentData.chunkIndex,
+        startChar: parentData.startChar,
+        endChar: parentData.endChar,
+      });
+
+      // Save its children using the parent's MongoDB ID.
+      const childDocuments = parentData.children.map((child) => ({
+        documentId: document._id,
+        parentId: parent._id,
+        chunkType: "child",
+        content: child.content,
+        chunkIndex: child.chunkIndex,
+        startChar: child.startChar,
+        endChar: child.endChar,
+      }));
+
+      if (childDocuments.length > 0) {
+        await Chunk.insertMany(childDocuments);
+        totalChildChunks += childDocuments.length;
+      }
+    }
+
+    document.parentChunkCount = parentChildChunks.length;
+    document.childChunkCount = totalChildChunks;
+
+    await document.save();
+
     // Return document and chunking information
     return res.status(201).json({
       success: true,
@@ -73,9 +114,11 @@ export const uploadDocument = async (req, res) => {
       },
 
       chunking: {
-        totalChunks: chunks.length,
-        chunkSize: 1000,
-        chunkOverlap: 200,
+        totalParentChunks: document.parentChunkCount,
+        totalChildChunks: document.childChunkCount,
+        parentChunkSize: 2000,
+        childChunkSize: 1000,
+        overlap: 200,
       },
     });
   } catch (error) {
