@@ -1,4 +1,7 @@
+
 import fs from "fs/promises";
+
+import Document from "../models/document.model.js";
 import { extractPdfText } from "../services/pdf-extraction.service.js";
 import { cleanExtractedText } from "../services/text-cleaning.service.js";
 
@@ -7,7 +10,7 @@ export const uploadDocument = async (req, res) => {
     if (!req.file) {
       return res.status(400).json({
         success: false,
-        message: "Please upload a PDF file",
+        message: "Please upload a PDF file"
       });
     }
 
@@ -28,28 +31,42 @@ export const uploadDocument = async (req, res) => {
 
       return res.status(400).json({
         success: false,
-        message: "Invalid PDF file",
+        message: "Invalid PDF file"
       });
     }
+
     const extractedData = await extractPdfText(req.file.path);
 
     const cleanedText = cleanExtractedText(extractedData.text);
 
-    return res.status(200).json({
-      success: true,
-      message: "PDF uploaded and text extracted successfully",
-      file: {
-        originalName: req.file.originalname,
-        filename: req.file.filename,
-        size: req.file.size,
-      },
-      extraction: {
-        totalPages: extractedData.totalPages,
-        extractedCharacters: extractedData.text.length,
-        cleanedCharacters: cleanedText.length,
-        text: cleanedText,
-      },
+    const document = await Document.create({
+      originalName: req.file.originalname,
+      storedName: req.file.filename,
+      filePath: req.file.path,
+      mimeType: req.file.mimetype,
+      fileSize: req.file.size,
+      totalPages: extractedData.totalPages,
+      extractedCharacters: extractedData.text.length,
+      cleanedCharacters: cleanedText.length,
+      cleanedText,
+      status: "processed"
     });
+
+    return res.status(201).json({
+      success: true,
+      message: "Document uploaded and processed successfully",
+      document: {
+        id: document._id,
+        originalName: document.originalName,
+        fileSize: document.fileSize,
+        totalPages: document.totalPages,
+        extractedCharacters: document.extractedCharacters,
+        cleanedCharacters: document.cleanedCharacters,
+        status: document.status,
+        createdAt: document.createdAt
+      }
+    });
+
   } catch (error) {
     if (req.file?.path) {
       await fs.unlink(req.file.path).catch(() => {});
@@ -59,7 +76,7 @@ export const uploadDocument = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "Failed to upload document",
+      message: "Failed to upload and process document"
     });
   }
 };
