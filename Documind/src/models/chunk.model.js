@@ -41,6 +41,22 @@ const chunkSchema = new mongoose.Schema(
     endChar: {
       type: Number,
       required: true
+    },
+
+    pageNumber: {
+      type: Number,
+      default: null
+    },
+
+    sourceType: {
+      type: String,
+      enum: ["text", "image", "table", "ocr"],
+      default: "text"
+    },
+
+    sectionTitle: {
+      type: String,
+      default: null
     }
   },
   {
@@ -50,6 +66,7 @@ const chunkSchema = new mongoose.Schema(
 
 chunkSchema.index({ documentId: 1, chunkType: 1 });
 chunkSchema.index({ parentId: 1, chunkIndex: 1 });
+chunkSchema.index({ documentId: 1, pageNumber: 1 });
 
 const Chunk = mongoose.model("Chunk", chunkSchema);
 

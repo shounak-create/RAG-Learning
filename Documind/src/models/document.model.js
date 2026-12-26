@@ -44,25 +44,20 @@ const documentSchema = new mongoose.Schema(
       required: true,
     },
 
-    cleanedText: {
-      type: String,
-      required: true,
-    },
-
     status: {
       type: String,
       enum: ["uploaded", "processed", "failed"],
       default: "processed",
     },
-    parentChunkCount: {
-      type: Number,
-      default: 0,
-    },
+parentChunkCount: {
+  type: Number,
+  default: 0
+},
 
-    childChunkCount: {
-      type: Number,
-      default: 0,
-    },
+childChunkCount: {
+  type: Number,
+  default: 0
+},
   },
   {
     timestamps: true,

@@ -1,11 +1,11 @@
+
 import fs from "fs/promises";
 
 import Document from "../models/document.model.js";
+import Chunk from "../models/chunk.model.js";
+
 import { extractPdfText } from "../services/pdf-extraction.service.js";
 import { cleanExtractedText } from "../services/text-cleaning.service.js";
-import { chunkText } from "../services/chunking.service.js";
-
-import Chunk from "../models/chunk.model.js";
 import { createParentChildChunks } from "../services/parent-child-chunking.service.js";
 
 export const uploadDocument = async (req, res) => {
@@ -13,10 +13,11 @@ export const uploadDocument = async (req, res) => {
     if (!req.file) {
       return res.status(400).json({
         success: false,
-        message: "Please upload a PDF file",
+        message: "Please upload a PDF file"
       });
     }
 
+    // 1. Validate PDF signature
     const fileHandle = await fs.open(req.file.path, "r");
 
     let signature;
@@ -34,18 +35,20 @@ export const uploadDocument = async (req, res) => {
 
       return res.status(400).json({
         success: false,
-        message: "Invalid PDF file",
+        message: "Invalid PDF file"
       });
     }
 
+    // 2. Extract PDF text
     const extractedData = await extractPdfText(req.file.path);
 
+    // 3. Clean extracted text
     const cleanedText = cleanExtractedText(extractedData.text);
 
-    // Generate chunks from cleaned text
-    const chunks = chunkText(cleanedText, 1000, 200);
+    // 4. Create parent and child chunks
+    const parentChildChunks = createParentChildChunks(cleanedText);
 
-    // Save document metadata
+    // 5. Save document metadata
     const document = await Document.create({
       originalName: req.file.originalname,
       storedName: req.file.filename,
@@ -55,16 +58,14 @@ export const uploadDocument = async (req, res) => {
       totalPages: extractedData.totalPages,
       extractedCharacters: extractedData.text.length,
       cleanedCharacters: cleanedText.length,
-      cleanedText,
-      status: "processed",
+      status: "processed"
     });
-
-    const parentChildChunks = createParentChildChunks(cleanedText);
 
     let totalChildChunks = 0;
 
+    // 6. Save parent chunks and their children
     for (const parentData of parentChildChunks) {
-      // Save the parent first so it has a MongoDB ID.
+
       const parent = await Chunk.create({
         documentId: document._id,
         parentId: null,
@@ -73,9 +74,13 @@ export const uploadDocument = async (req, res) => {
         chunkIndex: parentData.chunkIndex,
         startChar: parentData.startChar,
         endChar: parentData.endChar,
+
+        // Chunk metadata
+        pageNumber: null,
+        sourceType: "text",
+        sectionTitle: null
       });
 
-      // Save its children using the parent's MongoDB ID.
       const childDocuments = parentData.children.map((child) => ({
         documentId: document._id,
         parentId: parent._id,
@@ -84,6 +89,11 @@ export const uploadDocument = async (req, res) => {
         chunkIndex: child.chunkIndex,
         startChar: child.startChar,
         endChar: child.endChar,
+
+        // Chunk metadata
+        pageNumber: null,
+        sourceType: "text",
+        sectionTitle: null
       }));
 
       if (childDocuments.length > 0) {
@@ -92,12 +102,13 @@ export const uploadDocument = async (req, res) => {
       }
     }
 
+    // 7. Update document chunk counts
     document.parentChunkCount = parentChildChunks.length;
     document.childChunkCount = totalChildChunks;
 
     await document.save();
 
-    // Return document and chunking information
+    // 8. Return processing information
     return res.status(201).json({
       success: true,
       message: "Document uploaded and processed successfully",
@@ -109,8 +120,10 @@ export const uploadDocument = async (req, res) => {
         totalPages: document.totalPages,
         extractedCharacters: document.extractedCharacters,
         cleanedCharacters: document.cleanedCharacters,
+        parentChunkCount: document.parentChunkCount,
+        childChunkCount: document.childChunkCount,
         status: document.status,
-        createdAt: document.createdAt,
+        createdAt: document.createdAt
       },
 
       chunking: {
@@ -118,9 +131,10 @@ export const uploadDocument = async (req, res) => {
         totalChildChunks: document.childChunkCount,
         parentChunkSize: 2000,
         childChunkSize: 1000,
-        overlap: 200,
-      },
+        overlap: 200
+      }
     });
+
   } catch (error) {
     if (req.file?.path) {
       await fs.unlink(req.file.path).catch(() => {});
@@ -130,7 +144,7 @@ export const uploadDocument = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "Failed to upload and process document",
+      message: "Failed to upload and process document"
     });
   }
 };
