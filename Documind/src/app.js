@@ -3,11 +3,7 @@ import cors from "cors";
 import morgan from "morgan";
 import cookieParser from "cookie-parser";
 
-// import authRoutes from "./routes/auth.routes.js";
-// import documentRoutes from "./routes/document.routes.js";
-// import searchRoutes from "./routes/search.routes.js";
-// import conversationRoutes from "./routes/conversation.routes.js";
-// import evaluationRoutes from "./routes/evaluation.routes.js";
+import documentRoutes from "./routes/document.routes.js";
 
 
 const app = express();
@@ -29,10 +25,6 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// app.use("/api/auth", authRoutes);
-// app.use("/api/documents", documentRoutes);
-// app.use("/api/search", searchRoutes);
-// app.use("/api/conversations", conversationRoutes);
-// app.use("/api/evaluation", evaluationRoutes);
+app.use("/api/documents", documentRoutes);
 
 export default app;
