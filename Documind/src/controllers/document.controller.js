@@ -1,16 +1,16 @@
-
 import fs from "fs/promises";
 
 import Document from "../models/document.model.js";
 import { extractPdfText } from "../services/pdf-extraction.service.js";
 import { cleanExtractedText } from "../services/text-cleaning.service.js";
+import { chunkText } from "../services/chunking.service.js";
 
 export const uploadDocument = async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({
         success: false,
-        message: "Please upload a PDF file"
+        message: "Please upload a PDF file",
       });
     }
 
@@ -31,7 +31,7 @@ export const uploadDocument = async (req, res) => {
 
       return res.status(400).json({
         success: false,
-        message: "Invalid PDF file"
+        message: "Invalid PDF file",
       });
     }
 
@@ -39,6 +39,10 @@ export const uploadDocument = async (req, res) => {
 
     const cleanedText = cleanExtractedText(extractedData.text);
 
+    // Generate chunks from cleaned text
+    const chunks = chunkText(cleanedText, 1000, 200);
+
+    // Save document metadata
     const document = await Document.create({
       originalName: req.file.originalname,
       storedName: req.file.filename,
@@ -49,12 +53,14 @@ export const uploadDocument = async (req, res) => {
       extractedCharacters: extractedData.text.length,
       cleanedCharacters: cleanedText.length,
       cleanedText,
-      status: "processed"
+      status: "processed",
     });
 
+    // Return document and chunking information
     return res.status(201).json({
       success: true,
       message: "Document uploaded and processed successfully",
+
       document: {
         id: document._id,
         originalName: document.originalName,
@@ -63,10 +69,15 @@ export const uploadDocument = async (req, res) => {
         extractedCharacters: document.extractedCharacters,
         cleanedCharacters: document.cleanedCharacters,
         status: document.status,
-        createdAt: document.createdAt
-      }
-    });
+        createdAt: document.createdAt,
+      },
 
+      chunking: {
+        totalChunks: chunks.length,
+        chunkSize: 1000,
+        chunkOverlap: 200,
+      },
+    });
   } catch (error) {
     if (req.file?.path) {
       await fs.unlink(req.file.path).catch(() => {});
@@ -76,7 +87,7 @@ export const uploadDocument = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "Failed to upload and process document"
+      message: "Failed to upload and process document",
     });
   }
 };
