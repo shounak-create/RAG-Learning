@@ -14,13 +14,27 @@ export const extractPdfText = async (filePath) => {
 
     const result = await parser.getText();
 
-    if (!result.text || !result.text.trim()) {
+    if (!result.pages || result.pages.length === 0) {
+      throw new Error("No pages could be extracted from PDF");
+    }
+
+    const pages = result.pages.map((page) => ({
+      pageNumber: page.num,
+      text: page.text
+    }));
+
+    const fullText = pages
+      .map((page) => page.text)
+      .join("\n");
+
+    if (!fullText.trim()) {
       throw new Error("No readable text found in PDF");
     }
 
     return {
-      text: result.text,
-      totalPages: result.total
+      text: fullText,
+      totalPages: result.total,
+      pages
     };
 
   } catch (error) {

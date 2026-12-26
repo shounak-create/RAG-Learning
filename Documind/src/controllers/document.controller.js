@@ -1,4 +1,3 @@
-
 import fs from "fs/promises";
 
 import Document from "../models/document.model.js";
@@ -13,7 +12,7 @@ export const uploadDocument = async (req, res) => {
     if (!req.file) {
       return res.status(400).json({
         success: false,
-        message: "Please upload a PDF file"
+        message: "Please upload a PDF file",
       });
     }
 
@@ -35,18 +34,52 @@ export const uploadDocument = async (req, res) => {
 
       return res.status(400).json({
         success: false,
-        message: "Invalid PDF file"
+        message: "Invalid PDF file",
       });
     }
 
     // 2. Extract PDF text
     const extractedData = await extractPdfText(req.file.path);
+    console.log("Total pages:", extractedData.totalPages);
 
-    // 3. Clean extracted text
-    const cleanedText = cleanExtractedText(extractedData.text);
+console.log(
+  extractedData.pages.map((page) => ({
+    pageNumber: page.pageNumber,
+    characters: page.text.length
+  }))
+);
 
-    // 4. Create parent and child chunks
-    const parentChildChunks = createParentChildChunks(cleanedText);
+    const cleanedPages = extractedData.pages.map((page) => ({
+      pageNumber: page.pageNumber,
+      text: cleanExtractedText(page.text),
+    }));
+
+    const cleanedText = cleanedPages.map((page) => page.text).join("\n");
+
+    let currentCharacterPosition = 0;
+
+    const parentChildChunks = [];
+
+    for (const page of cleanedPages) {
+      const pageChunks = createParentChildChunks(page.text);
+
+      for (const parentData of pageChunks) {
+        parentChildChunks.push({
+          ...parentData,
+          pageNumber: page.pageNumber,
+          startChar: parentData.startChar + currentCharacterPosition,
+          endChar: parentData.endChar + currentCharacterPosition,
+
+          children: parentData.children.map((child) => ({
+            ...child,
+            startChar: child.startChar + currentCharacterPosition,
+            endChar: child.endChar + currentCharacterPosition,
+          })),
+        });
+      }
+
+      currentCharacterPosition += page.text.length + 1;
+    }
 
     // 5. Save document metadata
     const document = await Document.create({
@@ -58,14 +91,13 @@ export const uploadDocument = async (req, res) => {
       totalPages: extractedData.totalPages,
       extractedCharacters: extractedData.text.length,
       cleanedCharacters: cleanedText.length,
-      status: "processed"
+      status: "processed",
     });
 
     let totalChildChunks = 0;
 
     // 6. Save parent chunks and their children
     for (const parentData of parentChildChunks) {
-
       const parent = await Chunk.create({
         documentId: document._id,
         parentId: null,
@@ -76,9 +108,9 @@ export const uploadDocument = async (req, res) => {
         endChar: parentData.endChar,
 
         // Chunk metadata
-        pageNumber: null,
+        pageNumber: parentData.pageNumber,
         sourceType: "text",
-        sectionTitle: null
+        sectionTitle: null,
       });
 
       const childDocuments = parentData.children.map((child) => ({
@@ -91,9 +123,9 @@ export const uploadDocument = async (req, res) => {
         endChar: child.endChar,
 
         // Chunk metadata
-        pageNumber: null,
+        pageNumber: parentData.pageNumber,
         sourceType: "text",
-        sectionTitle: null
+        sectionTitle: null,
       }));
 
       if (childDocuments.length > 0) {
@@ -123,7 +155,7 @@ export const uploadDocument = async (req, res) => {
         parentChunkCount: document.parentChunkCount,
         childChunkCount: document.childChunkCount,
         status: document.status,
-        createdAt: document.createdAt
+        createdAt: document.createdAt,
       },
 
       chunking: {
@@ -131,10 +163,9 @@ export const uploadDocument = async (req, res) => {
         totalChildChunks: document.childChunkCount,
         parentChunkSize: 2000,
         childChunkSize: 1000,
-        overlap: 200
-      }
+        overlap: 200,
+      },
     });
-
   } catch (error) {
     if (req.file?.path) {
       await fs.unlink(req.file.path).catch(() => {});
@@ -144,7 +175,7 @@ export const uploadDocument = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "Failed to upload and process document"
+      message: "Failed to upload and process document",
     });
   }
 };
