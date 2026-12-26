@@ -1,3 +1,4 @@
+
 import fs from "fs/promises";
 
 import Document from "../models/document.model.js";
@@ -6,6 +7,11 @@ import Chunk from "../models/chunk.model.js";
 import { extractPdfText } from "../services/pdf-extraction.service.js";
 import { cleanExtractedText } from "../services/text-cleaning.service.js";
 import { createParentChildChunks } from "../services/parent-child-chunking.service.js";
+
+import {
+  extractSectionHeadings,
+  getSectionTitle
+} from "../services/section-detection.service.js";
 
 export const uploadDocument = async (req, res) => {
   try {
@@ -23,8 +29,18 @@ export const uploadDocument = async (req, res) => {
 
     try {
       const buffer = Buffer.alloc(5);
-      const { bytesRead } = await fileHandle.read(buffer, 0, 5, 0);
-      signature = buffer.subarray(0, bytesRead).toString("ascii");
+
+      const { bytesRead } = await fileHandle.read(
+        buffer,
+        0,
+        5,
+        0
+      );
+
+      signature = buffer
+        .subarray(0, bytesRead)
+        .toString("ascii");
+
     } finally {
       await fileHandle.close();
     }
@@ -40,44 +56,107 @@ export const uploadDocument = async (req, res) => {
 
     // 2. Extract PDF text
     const extractedData = await extractPdfText(req.file.path);
+
     console.log("Total pages:", extractedData.totalPages);
 
-console.log(
-  extractedData.pages.map((page) => ({
-    pageNumber: page.pageNumber,
-    characters: page.text.length
-  }))
-);
+    console.log(
+      extractedData.pages.map((page) => ({
+        pageNumber: page.pageNumber,
+        characters: page.text.length
+      }))
+    );
 
+    // 3. Clean individual pages
     const cleanedPages = extractedData.pages.map((page) => ({
       pageNumber: page.pageNumber,
-      text: cleanExtractedText(page.text),
+      text: page.text?.trim()
+        ? cleanExtractedText(page.text)
+        : ""
     }));
 
-    const cleanedText = cleanedPages.map((page) => page.text).join("\n");
+    // Check whether at least one page contains readable text
+    const pagesWithText = cleanedPages.filter(
+      (page) => page.text.length > 0
+    );
 
+    if (pagesWithText.length === 0) {
+      await fs.unlink(req.file.path);
+
+      return res.status(422).json({
+        success: false,
+        message: "No extractable text found in this PDF. Image-only PDFs require OCR or visual processing."
+      });
+    }
+
+    // Combine cleaned pages
+    const cleanedText = cleanedPages
+      .map((page) => page.text)
+      .join("\n");
+
+    // 4. Generate parent-child chunks with metadata
     let currentCharacterPosition = 0;
+    let currentSection = null;
 
     const parentChildChunks = [];
 
     for (const page of cleanedPages) {
+
+      // Skip empty pages
+      if (!page.text) {
+        currentCharacterPosition += page.text.length + 1;
+        continue;
+      }
+
+      // Detect headings on the current page
+      const headings = extractSectionHeadings(page.text);
+
+      // Generate parent-child chunks
       const pageChunks = createParentChildChunks(page.text);
 
       for (const parentData of pageChunks) {
+
+        // Find the section associated with this parent
+        const detectedSectionTitle = getSectionTitle(
+          headings,
+          parentData.startChar
+        );
+
+        if (detectedSectionTitle) {
+          currentSection = detectedSectionTitle;
+        }
+
         parentChildChunks.push({
           ...parentData,
-          pageNumber: page.pageNumber,
-          startChar: parentData.startChar + currentCharacterPosition,
-          endChar: parentData.endChar + currentCharacterPosition,
 
+          pageNumber: page.pageNumber,
+          sectionTitle: currentSection,
+
+          // Convert page positions into document positions
+          startChar:
+            parentData.startChar + currentCharacterPosition,
+
+          endChar:
+            parentData.endChar + currentCharacterPosition,
+
+          // Adjust child positions too
           children: parentData.children.map((child) => ({
             ...child,
-            startChar: child.startChar + currentCharacterPosition,
-            endChar: child.endChar + currentCharacterPosition,
+
+            startChar:
+              child.startChar + currentCharacterPosition,
+
+            endChar:
+              child.endChar + currentCharacterPosition,
           })),
         });
       }
 
+      // Preserve the last heading for the next page
+      if (headings.length > 0) {
+        currentSection = headings[headings.length - 1].title;
+      }
+
+      // Move to the next page's global position
       currentCharacterPosition += page.text.length + 1;
     }
 
@@ -98,6 +177,8 @@ console.log(
 
     // 6. Save parent chunks and their children
     for (const parentData of parentChildChunks) {
+
+      // Save parent first to obtain its MongoDB ID
       const parent = await Chunk.create({
         documentId: document._id,
         parentId: null,
@@ -110,9 +191,10 @@ console.log(
         // Chunk metadata
         pageNumber: parentData.pageNumber,
         sourceType: "text",
-        sectionTitle: null,
+        sectionTitle: parentData.sectionTitle,
       });
 
+      // Prepare child documents
       const childDocuments = parentData.children.map((child) => ({
         documentId: document._id,
         parentId: parent._id,
@@ -122,14 +204,16 @@ console.log(
         startChar: child.startChar,
         endChar: child.endChar,
 
-        // Chunk metadata
+        // Chunk metadata inherited from parent
         pageNumber: parentData.pageNumber,
         sourceType: "text",
-        sectionTitle: null,
+        sectionTitle: parentData.sectionTitle,
       }));
 
+      // Insert children
       if (childDocuments.length > 0) {
         await Chunk.insertMany(childDocuments);
+
         totalChildChunks += childDocuments.length;
       }
     }
@@ -166,7 +250,9 @@ console.log(
         overlap: 200,
       },
     });
+
   } catch (error) {
+
     if (req.file?.path) {
       await fs.unlink(req.file.path).catch(() => {});
     }

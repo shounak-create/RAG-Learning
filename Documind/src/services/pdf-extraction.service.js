@@ -20,16 +20,12 @@ export const extractPdfText = async (filePath) => {
 
     const pages = result.pages.map((page) => ({
       pageNumber: page.num,
-      text: page.text
+      text: page.text || ""
     }));
 
     const fullText = pages
       .map((page) => page.text)
       .join("\n");
-
-    if (!fullText.trim()) {
-      throw new Error("No readable text found in PDF");
-    }
 
     return {
       text: fullText,
