@@ -1,12 +1,12 @@
-
 import fs from "fs/promises";
+import { extractPdfText } from "../services/pdf-extraction.service.js";
 
 export const uploadDocument = async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({
         success: false,
-        message: "Please upload a PDF file"
+        message: "Please upload a PDF file",
       });
     }
 
@@ -27,22 +27,25 @@ export const uploadDocument = async (req, res) => {
 
       return res.status(400).json({
         success: false,
-        message: "Invalid PDF file"
+        message: "Invalid PDF file",
       });
     }
+    const extractedData = await extractPdfText(req.file.path);
 
     return res.status(200).json({
       success: true,
-      message: "PDF uploaded successfully",
+      message: "PDF uploaded and text extracted successfully",
       file: {
         originalName: req.file.originalname,
         filename: req.file.filename,
-        path: req.file.path,
-        mimetype: req.file.mimetype,
-        size: req.file.size
-      }
+        size: req.file.size,
+      },
+      extraction: {
+        totalPages: extractedData.totalPages,
+        extractedCharacters: extractedData.text.length,
+        text: extractedData.text,
+      },
     });
-
   } catch (error) {
     if (req.file?.path) {
       await fs.unlink(req.file.path).catch(() => {});
@@ -52,7 +55,7 @@ export const uploadDocument = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "Failed to upload document"
+      message: "Failed to upload document",
     });
   }
 };
