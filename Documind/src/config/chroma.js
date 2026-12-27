@@ -1,29 +1,8 @@
-import { ChromaClient } from "chromadb";
-import { env } from "./environment.js";
 
-const chromaUrl = new URL(env.CHROMA_URL);
+import { ChromaClient } from "chromadb";
 
 const chromaClient = new ChromaClient({
-  host: chromaUrl.hostname,
-  port: Number(chromaUrl.port || 8000),
-  ssl: chromaUrl.protocol === "https:"
+  path: process.env.CHROMA_URL
 });
 
-let collection;
-
-export const getVectorCollection = async () => {
-  if (collection) return collection;
-
-  collection = await chromaClient.getOrCreateCollection({
-    name: "knowledgehub",
-    metadata: {
-      "hnsw:space": "cosine"
-    }
-  });
-
-  return collection;
-};
-
-export const checkChromaConnection = async () => {
-  return await chromaClient.heartbeat();
-};
+export default chromaClient;
