@@ -9,7 +9,8 @@ export const getChunkCollection = async () => {
       name: COLLECTION_NAME,
       metadata: {
         "hnsw:space": "cosine"
-      }
+      },
+      embeddingFunction: null
     });
 
     return collection;
