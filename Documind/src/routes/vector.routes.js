@@ -3,7 +3,8 @@ import express from "express";
 
 import {
   embedDocument,
-  searchVectors
+  searchVectors,
+  retrieveDocuments
 } from "../controllers/vector.controller.js";
 
 const router = express.Router();
@@ -16,6 +17,12 @@ router.post(
 router.post(
   "/search",
   searchVectors
+);
+
+// Phase 4: complete retrieval pipeline
+router.post(
+  "/retrieve",
+  retrieveDocuments
 );
 
 export default router;

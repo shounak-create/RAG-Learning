@@ -4,12 +4,12 @@ import Chunk from "../models/chunk.model.js";
 import { generateEmbedding } from "./embedding.service.js";
 import { getChunkCollection } from "./chroma-collection.service.js";
 
-// Maximum accepted cosine distance
 const MAX_COSINE_DISTANCE = 0.35;
 
 export const retrieveMultiVectorResults = async ({
   query,
   documentId = null,
+  filters = {},
   topK = 5
 }) => {
   try {
@@ -21,24 +21,24 @@ export const retrieveMultiVectorResults = async ({
       throw new Error("topK must be between 1 and 20");
     }
 
-    // 1. Convert the search query into an embedding
+    // 1. Generate query embedding
     const queryEmbedding = await generateEmbedding(
       query,
       "RETRIEVAL_QUERY"
     );
 
-    // 2. Connect to the ChromaDB collection
+    // 2. Get ChromaDB collection
     const collection = await getChunkCollection();
 
-    // 3. Apply document-level filtering if documentId is provided
+    // 3. Apply document-level vector filter
     const where = documentId
       ? { documentId: documentId.toString() }
       : undefined;
 
-    // 4. Retrieve vector matches
+    // 4. Search vector representations
     const results = await collection.query({
       queryEmbeddings: [queryEmbedding],
-      nResults: Math.min(topK * 5, 100),
+      nResults: Math.min(topK * 10, 100),
       where
     });
 
@@ -48,7 +48,7 @@ export const retrieveMultiVectorResults = async ({
 
     const matchedSources = new Map();
 
-    // 5. Filter irrelevant matches and deduplicate source chunks
+    // 5. Filter distances and deduplicate source chunks
     for (let i = 0; i < ids.length; i++) {
       const metadata = metadatas[i];
       const distance = distances[i];
@@ -80,7 +80,6 @@ export const retrieveMultiVectorResults = async ({
 
     const sourceIds = [...matchedSources.keys()];
 
-    // 6. Return early when no relevant matches remain
     if (sourceIds.length === 0) {
       return {
         query,
@@ -89,11 +88,35 @@ export const retrieveMultiVectorResults = async ({
       };
     }
 
-    // 7. Fetch matching child chunks from MongoDB
-    const childChunks = await Chunk.find({
+    // 6. Retrieve corresponding child chunks
+    const mongoFilters = {
       _id: { $in: sourceIds },
       chunkType: "child"
-    }).lean();
+    };
+
+    if (documentId) {
+      mongoFilters.documentId = documentId;
+    }
+
+    if (filters.pageNumber !== undefined) {
+      mongoFilters.pageNumber = filters.pageNumber;
+    }
+
+    if (filters.sourceType) {
+      mongoFilters.sourceType = filters.sourceType;
+    }
+
+    if (filters.sectionTitle) {
+      mongoFilters.sectionTitle = {
+        $regex: filters.sectionTitle.replace(
+          /[.*+?^${}()|[\]\\]/g,
+          "\\$&"
+        ),
+        $options: "i"
+      };
+    }
+
+    const childChunks = await Chunk.find(mongoFilters).lean();
 
     const childMap = new Map(
       childChunks.map((chunk) => [
@@ -102,7 +125,7 @@ export const retrieveMultiVectorResults = async ({
       ])
     );
 
-    // 8. Collect unique parent chunk IDs
+    // 7. Collect parent IDs
     const parentIds = [
       ...new Set(
         childChunks
@@ -111,7 +134,7 @@ export const retrieveMultiVectorResults = async ({
       )
     ];
 
-    // 9. Fetch parent chunks
+    // 8. Fetch parent chunks
     const parents = await Chunk.find({
       _id: { $in: parentIds },
       chunkType: "parent"
@@ -124,7 +147,7 @@ export const retrieveMultiVectorResults = async ({
       ])
     );
 
-    // 10. Combine child and parent chunks
+    // 9. Combine vector metadata and document content
     const finalResults = sourceIds
       .map((sourceId) => {
         const child = childMap.get(sourceId);
